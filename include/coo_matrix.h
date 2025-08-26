@@ -5,7 +5,7 @@ typedef struct {
     int columns;
     int * column_indices;
     int number_of_values;
-    int * values;
+    float * values;
 } COO_Matrix;
 
 COO_Matrix * create_COO_Matrix(int rows, int columns, int number_of_values);
