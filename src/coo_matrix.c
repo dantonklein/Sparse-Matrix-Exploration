@@ -109,3 +109,93 @@ int read_Coo_Matrices_File(const char *filename, COO_Matrix **matrix1, COO_Matri
     fclose(file);
     return 0;
 }
+
+COO_Matrix * add_COO_Matrix(COO_Matrix *matrix1, COO_Matrix *matrix2) {
+    //make sure matrices arent empty
+    if(!matrix1) {
+        printf("Error: Matrix 1 is Null\n");
+        return NULL;
+    }
+    if(!matrix2) {
+        printf("Error: Matrix 2 is Null\n");
+        return NULL;
+    }
+    //make sure matrices share same dimensions
+    if(matrix1->rows != matrix2->rows || matrix1->columns != matrix2->columns) {
+        printf("Error: Matrix dimensions don't match, Matrix1: %d x %d, Matrix2: %d x %d\n", matrix1->rows, matrix1->columns, matrix2->rows, matrix2->columns);
+        return NULL;
+    }
+    //create temp storage to encompass max possible size of addition, which is the worst case where no elements overlap
+    temp_entry *temp_matrix = (temp_entry*)malloc((matrix1->number_of_values + matrix2->number_of_values) * sizeof(temp_entry));
+
+    if(!temp_matrix) {
+        printf("Error: Unable to allocate memory for temp matrix\n");
+        return NULL;
+    }
+
+    int temp_matrix_count = 0;
+
+    for(int i = 0; i < matrix1->number_of_values; i++) {
+        temp_matrix[temp_matrix_count].row_index = matrix1->row_indices[i];
+        temp_matrix[temp_matrix_count].column_index = matrix1->column_indices[i];
+        temp_matrix[temp_matrix_count].value = matrix1->values[i];
+    }
+    for(int i = 0; i < matrix2->number_of_values; i++) {
+        temp_matrix[temp_matrix_count].row_index = matrix2->row_indices[i];
+        temp_matrix[temp_matrix_count].column_index = matrix2->column_indices[i];
+        temp_matrix[temp_matrix_count].value = matrix2->values[i];
+    }
+
+    //group duplicates with sorting
+    qsort(temp_matrix, temp_matrix_count, sizeof(temp_entry), compare);
+
+    //start count/i at 1 since the first value will always be there
+    int temp_merged_count = 1;
+    for(int i = 1; i < temp_merged_count; i++) {
+        if(temp_matrix[i].row_index != temp_matrix[temp_merged_count-1].row_index || temp_matrix[i].column_index != temp_matrix[temp_merged_count-1].column_index) {
+            temp_matrix[temp_merged_count] = temp_matrix[i];
+            temp_merged_count++;
+        }
+        else {
+            //when the indices are the same
+            temp_matrix[temp_matrix_count-1].value += temp_matrix[i].value;
+        }
+    }
+
+    //remove zero values
+    const double zero_threshold = 1e-12;
+    int temp_final_count = 0;
+    for(int i = 0; i < temp_merged_count; i++) {
+        if(fabs(temp_matrix[i].value) > zero_threshold) {
+            temp_matrix[temp_final_count] = temp_matrix[i];
+            temp_final_count++;
+        }
+    }
+
+    //create final matrix
+    COO_Matrix *sum = create_COO_Matrix(matrix1->rows, matrix1->columns, temp_final_count);
+    if(!sum) {
+        printf("Error: Unable to allocate memory for sum matrix\n");
+        free(temp_matrix);
+        return NULL;
+    }
+
+    //fill sum matrix
+    for(int i = 0; i< temp_final_count; i++) {
+        sum->row_indices[i] = temp_matrix[i].row_index;
+        sum->column_indices[i] = temp_matrix[i].column_index;
+        sum->values[i] = temp_matrix[i].value;
+    }
+
+    free(temp_matrix);
+    return sum;
+}
+
+int compare(const temp_entry *entry1, const temp_entry *entry2){
+    if(entry1->row_index != entry2->row_index) {
+        return entry1->row_index - entry2->row_index;
+    }
+
+    return entry1->column_index - entry2->column_index;
+}
+
